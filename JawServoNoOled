@@ -1,0 +1,117 @@
+//Advanced Dual Servo Control
+
+const int ledPin = 13;  // the number of the LED pin
+
+// Variables for LED state
+int ledState = LOW;  // ledState used to set the LED
+
+// Time tracking
+unsigned long previousMillis = 0;  // will store last time LED was updated
+
+// Different intervals for ON and OFF states (milliseconds)
+// Use shorter values for testing, then change to your desired values
+const long onTime = 3500;   // Time LED stays ON (2 sec for testing, change to 20000 later)
+const long offTime = 150;   // Time LED stays OFF (500ms for testing, change to 50 later)
+
+#include <Servo.h>
+
+Servo myservo;
+Servo myservo1;
+
+struct ServoMove {
+  int currentPos;
+  int targetPos;
+  int stepDelay;  // Individual delay for each servo
+  unsigned long lastMoveTime;
+};
+
+// Initialize with different delays for different speeds
+ServoMove servo1 = {20, 20, 15, 0};   // Fast speed (5ms delay)
+ServoMove servo2 = {20, 20, 15, 0};  // Slower speed (15ms delay)
+
+// Function to move a servo smoothly towards its target
+bool moveServoToTarget(Servo& servo, ServoMove& move) {
+  if (move.currentPos == move.targetPos) {
+    return true;  // Target reached
+  }
+  
+  // Check if enough time has passed for THIS servo
+  if (millis() - move.lastMoveTime >= move.stepDelay) {
+    if (move.currentPos < move.targetPos) {
+      move.currentPos++;
+    } else {
+      move.currentPos--;
+    }
+    
+    servo.write(move.currentPos);
+    move.lastMoveTime = millis();
+  }
+  
+  return false;  // Still moving
+}
+
+void setup() {
+  myservo.attach(9);
+  myservo1.attach(10);
+  
+  // Set initial positions
+  myservo.write(servo1.currentPos);
+  myservo1.write(servo2.currentPos);
+
+  pinMode(ledPin, OUTPUT);
+}
+
+void loop() {
+  static int sequence = 0;
+  static bool movementComplete = true;
+  
+  if (movementComplete) {
+    switch (sequence) {
+      case 0:
+        // First position: Servo1 moves quickly, Servo2 moves slowly
+        servo1.targetPos = 120;
+        servo1.stepDelay = 6;    // Very fast
+        servo2.targetPos = 50;
+        servo2.stepDelay = 6;   // Slower
+        sequence = 1;
+        break;
+        
+      case 1:
+        // Second position: Different speeds again
+        servo1.targetPos = 20;
+        servo1.stepDelay = 5;   // Medium speed
+        servo2.targetPos = 100;
+        servo2.stepDelay = 5;   // Slightly faster
+        sequence = 0;
+        break;
+    }
+    movementComplete = false;
+  }
+  
+  // Each servo moves independently based on its own timing
+  bool servo1Done = moveServoToTarget(myservo, servo1);
+  bool servo2Done = moveServoToTarget(myservo1, servo2);
+  
+  if (servo1Done && servo2Done) {
+    movementComplete = true;
+    delay(250);  // Short pause between sequences
+  }
+  unsigned long currentMillis = millis();
+  
+  // Check if it's time to change the LED state
+  if (ledState == HIGH) {
+    // If LED is ON, check if onTime has elapsed
+    if (currentMillis - previousMillis >= onTime) {
+      ledState = LOW;                 // Turn it OFF
+      previousMillis = currentMillis; // Remember the time
+      digitalWrite(ledPin, ledState); // Update the LED
+    }
+  } else {
+    // If LED is OFF, check if offTime has elapsed
+    if (currentMillis - previousMillis >= offTime) {
+      ledState = HIGH;                // Turn it ON
+      previousMillis = currentMillis; // Remember the time
+      digitalWrite(ledPin, ledState); // Update the LED
+    }
+  }
+}
